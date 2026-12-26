@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+git clone -q --depth 1 https://github.com/riscv-software-src/riscv-tests "$RUNNER_TEMP/riscv-tests"
+"$FO_TOOLS/bin/fpm" --version > /dev/null
+make test RISCV=riscv64-unknown-elf- RISCV_TESTS="$RUNNER_TEMP/riscv-tests" FFLAGS="-O1 -fwrapv"

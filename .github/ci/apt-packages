@@ -1,0 +1,4 @@
+# Instruction tests
+binutils-riscv64-unknown-elf
+gcc-riscv64-unknown-elf
+qemu-user

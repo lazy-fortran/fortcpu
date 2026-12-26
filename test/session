@@ -1,0 +1,10 @@
+#!/bin/sh
+# Usage: test/session FOLDER BOOT
+# Runs the image of an operating system and compares what it prints. BOOT has the files
+# image, input and expected. They are not part of this repository.
+set -eu
+folder=$1
+boot=$2
+"$folder/run" "$boot/image" "$folder/session" 100000000000 "$boot/input"
+cmp "$boot/expected" "$folder/session"
+echo "the session prints what was expected"
