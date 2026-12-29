@@ -4,6 +4,14 @@
 # make session    boots an operating system, see test/session. Needs BOOT.
 # make verilator  the simulator build/verilator/run from the exported Verilog
 # make ecp5       size and clock on a Lattice ECP5. Needs yosys and nextpnr-ecp5.
+
+# gfortran takes a module file of this folder before those of -J, also an old one
+STRAY := $(wildcard *.mod *.smod)
+ifneq ($(STRAY),)
+$(info removed module files of other builds: $(STRAY))
+$(shell rm -f $(STRAY))
+endif
+
 FC := gfortran
 FFLAGS := -O3 -march=native -fwrapv
 RISCV := riscv64-elf-
