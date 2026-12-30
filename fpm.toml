@@ -6,7 +6,7 @@ copyright = "Copyright 2026, Christopher Albert and the Lazy Fortran project"
 description = "RISC-V processor in FortHDL"
 
 [dependencies]
-forthdl = { git = "https://github.com/lazy-fortran/forthdl.git", rev = "15a5626b9408ea066ef2194f066805d943a6ea07" }
+forthdl = { git = "https://github.com/lazy-fortran/forthdl.git", rev = "6689b0285f042d49061e09aaf36f5c43facb2db6" }
 
 [build]
 auto-executables = true
