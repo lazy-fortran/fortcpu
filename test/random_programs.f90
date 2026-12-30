@@ -1,9 +1,10 @@
-! Writes a random RV64IM program in assembly language:
-!     random_program SEED COUNT
-! It ends with the registers and the memory it used at the label state, 768 bytes.
-program random_program
+! A random RV64IM program in assembly language. It ends with the registers and the
+! memory it used at the label state, 768 bytes.
+module random_programs
     use, intrinsic :: iso_fortran_env, only: int64
     implicit none
+    private
+    public :: write_random_program
 
     character(len=*), parameter :: register_ops(*) = [character(len=6) :: &
         'add', 'sub', 'sll', 'slt', 'sltu', 'xor', 'srl', 'sra', 'or', 'and', &
@@ -22,46 +23,48 @@ program random_program
     character(len=*), parameter :: corners(*) = [character(len=18) :: &
         '0', '1', '-1', '0x8000000000000000', '0x7fffffffffffffff', &
         '0xffffffff80000000', '0x7fffffff', '0x80000000', '0xffffffff']
-    character(len=12) :: argument
     integer(int64) :: random
-    integer :: count, i, open_label
-
-    call get_command_argument(1, argument)
-    read (argument, *) random
-    random = random*2654435761_int64 + 88172645463325252_int64
-    call get_command_argument(2, argument)
-    read (argument, *) count
-    open_label = 0
-
-    print '(a)', '.option norelax', '.option norvc', '.globl _start, state', '_start:', &
-        ' la x31, state + 512'
-    do i = 1, 29
-        print '(a,i0,a,i0,a)', ' ld x', i, ', ', 8*i - 512, '(x31)'
-    end do
-    print '(a)', ' li x30, 3', 'again:'
-    do i = 1, count
-        ! Forward jumps skip up to three of the following instructions.
-        if (open_label > 0) then
-            open_label = open_label - 1
-            if (open_label == 0) print '(a)', '1:'
-        end if
-        call put_instruction()
-    end do
-    if (open_label > 0) print '(a)', '1:'
-    print '(a)', ' addi x30, x30, -1', ' beqz x30, 2f', ' j again', '2:'
-    do i = 1, 30
-        print '(a,i0,a,i0,a)', ' sd x', i, ', ', 8*i - 512, '(x31)'
-    end do
-    print '(a)', ' j finish', '.data', '.align 3', 'state:'
-    do i = 1, 96
-        if (below(3) == 0) then
-            print '(a)', ' .dword '//trim(corners(1 + below(size(corners))))
-        else
-            print '(a,i0)', ' .dword ', next_random()
-        end if
-    end do
+    integer :: unit, open_label
 
 contains
+
+    subroutine write_random_program(file, seed, count)
+        character(len=*), intent(in) :: file
+        integer, intent(in) :: seed, count
+        integer :: i
+
+        random = seed*2654435761_int64 + 88172645463325252_int64
+        open_label = 0
+        open (newunit=unit, file=file, status='replace', action='write')
+        write (unit, '(a)') '.option norelax', '.option norvc', '.globl _start, state', '_start:', &
+            ' la x31, state + 512'
+        do i = 1, 29
+            write (unit, '(a,i0,a,i0,a)') ' ld x', i, ', ', 8*i - 512, '(x31)'
+        end do
+        write (unit, '(a)') ' li x30, 3', 'again:'
+        do i = 1, count
+            ! Forward jumps skip up to three of the following instructions.
+            if (open_label > 0) then
+                open_label = open_label - 1
+                if (open_label == 0) write (unit, '(a)') '1:'
+            end if
+            call put_instruction()
+        end do
+        if (open_label > 0) write (unit, '(a)') '1:'
+        write (unit, '(a)') ' addi x30, x30, -1', ' beqz x30, 2f', ' j again', '2:'
+        do i = 1, 30
+            write (unit, '(a,i0,a,i0,a)') ' sd x', i, ', ', 8*i - 512, '(x31)'
+        end do
+        write (unit, '(a)') ' j finish', '.data', '.align 3', 'state:'
+        do i = 1, 96
+            if (below(3) == 0) then
+                write (unit, '(a)') ' .dword '//trim(corners(1 + below(size(corners))))
+            else
+                write (unit, '(a,i0)') ' .dword ', next_random()
+            end if
+        end do
+        close (unit)
+    end subroutine write_random_program
 
     subroutine put_instruction()
         integer :: kind
@@ -69,45 +72,45 @@ contains
         kind = below(100)
         if (kind < 8 .and. open_label == 0) then
             ! Multiply and divide unchanged first values, which use all 64 bits.
-            print '(a,i0,a)', ' ld x5, ', 8*below(29) - 504, '(x31)'
-            print '(a,i0,a)', ' ld x6, ', 8*below(29) - 504, '(x31)'
-            print '(1x,a,a,i0,a)', trim(register_ops(16 + below(13))), ' x', target(), &
+            write (unit, '(a,i0,a)') ' ld x5, ', 8*below(29) - 504, '(x31)'
+            write (unit, '(a,i0,a)') ' ld x6, ', 8*below(29) - 504, '(x31)'
+            write (unit, '(1x,a,a,i0,a)') trim(register_ops(16 + below(13))), ' x', target(), &
                 ', x5, x6'
         else if (kind < 40) then
-            print '(1x,a,3(a,i0))', trim(register_ops(1 + below(size(register_ops)))), &
+            write (unit, '(1x,a,3(a,i0))') trim(register_ops(1 + below(size(register_ops)))), &
                 ' x', target(), ', x', source(), ', x', source()
         else if (kind < 52) then
-            print '(1x,a,3(a,i0))', trim(immediate_ops(1 + below(size(immediate_ops)))), &
+            write (unit, '(1x,a,3(a,i0))') trim(immediate_ops(1 + below(size(immediate_ops)))), &
                 ' x', target(), ', x', source(), ', ', below(4096) - 2048
         else if (kind < 60) then
-            print '(1x,a,3(a,i0))', trim(shift_ops(1 + below(size(shift_ops)))), &
+            write (unit, '(1x,a,3(a,i0))') trim(shift_ops(1 + below(size(shift_ops)))), &
                 ' x', target(), ', x', source(), ', ', below(32)
         else if (kind < 63) then
-            print '(1x,a,3(a,i0))', trim(shift_ops(1 + below(3))), &
+            write (unit, '(1x,a,3(a,i0))') trim(shift_ops(1 + below(3))), &
                 ' x', target(), ', x', source(), ', ', 32 + below(32)
         else if (kind < 75) then
-            print '(1x,a,2(a,i0),a)', trim(load_ops(1 + below(size(load_ops)))), &
+            write (unit, '(1x,a,2(a,i0),a)') trim(load_ops(1 + below(size(load_ops)))), &
                 ' x', target(), ', ', below(240) - 256, '+256(x31)'
         else if (kind < 87) then
-            print '(1x,a,2(a,i0),a)', trim(store_ops(1 + below(size(store_ops)))), &
+            write (unit, '(1x,a,2(a,i0),a)') trim(store_ops(1 + below(size(store_ops)))), &
                 ' x', source(), ', ', below(240) - 256, '+256(x31)'
         else if (kind < 90) then
-            print '(a,i0,a,i0)', ' lui x', target(), ', ', below(1048576)
+            write (unit, '(a,i0,a,i0)') ' lui x', target(), ', ', below(1048576)
         else if (kind < 92) then
-            print '(a,i0,a,i0)', ' auipc x', target(), ', ', below(1048576)
+            write (unit, '(a,i0,a,i0)') ' auipc x', target(), ', ', below(1048576)
         else if (open_label > 0) then
-            print '(a)', ' fence.i'
+            write (unit, '(a)') ' fence.i'
         else if (kind < 97) then
-            print '(1x,a,2(a,i0),a)', trim(branch_ops(1 + below(size(branch_ops)))), &
+            write (unit, '(1x,a,2(a,i0),a)') trim(branch_ops(1 + below(size(branch_ops)))), &
                 ' x', source(), ', x', source(), ', 1f'
             open_label = 2 + below(3)
         else if (kind < 98) then
-            print '(a,i0,a)', ' jal x', target(), ', 1f'
+            write (unit, '(a,i0,a)') ' jal x', target(), ', 1f'
             open_label = 2 + below(3)
         else
             ! The lowest bit of the sum is ignored.
-            print '(a)', ' la x29, 1f'
-            print '(a,i0,a,i0,a)', ' jalr x', target(), ', ', below(2), '(x29)'
+            write (unit, '(a)') ' la x29, 1f'
+            write (unit, '(a,i0,a,i0,a)') ' jalr x', target(), ', ', below(2), '(x29)'
             open_label = 2 + below(3)
         end if
     end subroutine put_instruction
@@ -134,4 +137,4 @@ contains
         random = ieor(random, shiftl(random, 17))
         next_random = random
     end function next_random
-end program random_program
+end module random_programs
