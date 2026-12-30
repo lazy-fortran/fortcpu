@@ -35,15 +35,16 @@ Verilog is generated into `build/` and never committed.
 
 ## Use
 
-`make` builds the simulator `build/sim/run`. It needs fpm and gfortran. An image is
+`sh sim/build.sh` builds the simulator `build/sim/run`. It needs fpm and gfortran. An image is
 loaded and entered at 80200000 (hexadecimal):
 
 ```sh
 build/sim/run IMAGE OUTPUT CYCLES [INPUT]
 ```
 
-The [Makefile](Makefile) lists the other targets: tests, the comparison with Verilator
-and the size on a chip.
+[verilator.sh](sim/verilator.sh) builds the simulator for the comparison with Verilator,
+[ecp5.sh](sim/ecp5.sh) reports size and clock on a chip, and `sh test/session build/sim BOOT`
+boots an operating system.
 
 ## Behaviour
 
@@ -85,7 +86,7 @@ is the next step for the clock.
 
 ## Tests
 
-`make test` runs the 68 programs `rv64ui` and `rv64um` of the official
+`fpm test` runs the 68 programs `rv64ui` and `rv64um` of the official
 [riscv-tests](https://github.com/riscv-software-src/riscv-tests), which are not copied
 here, and 40 random programs whose final registers and memory must equal those of
 `qemu-riscv64`.
